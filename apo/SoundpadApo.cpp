@@ -12,9 +12,11 @@ static const APO_REG_PROPERTIES g_apoRegProps =
     L"Soundpad Microphone Injector APO",
     L"Copyright (c) SoundpadApp",
     1, 0,
-    sizeof(APO_REG_PROPERTIES),
+    1, 1,
+    1, 1,
+    16,
     1,
-    1
+    { __uuidof(IAudioProcessingObject) }
 };
 
 SoundpadMicApo::SoundpadMicApo()

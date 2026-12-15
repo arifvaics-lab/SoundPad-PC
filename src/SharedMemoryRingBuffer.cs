@@ -44,24 +44,51 @@ namespace SoundpadApp
 
         private void OpenOrCreate()
         {
-            // Try Global\ first (for Session 0 audiodg.exe APO), fall back to Local\ if non-admin
-            string[] names = new string[] { @"Global\SoundpadApoSharedMem", @"Local\SoundpadApoSharedMem" };
-            for (int i = 0; i < names.Length; i++)
+            IntPtr pSecDesc = IntPtr.Zero;
+            IntPtr pSecAttr = IntPtr.Zero;
+            GCHandle saHandle = new GCHandle();
+
+            try
             {
-                _hMap = CreateFileMapping(
-                    new IntPtr(-1), IntPtr.Zero, PAGE_READWRITE,
-                    0, (uint)_totalBytes, names[i]);
-                if (_hMap != IntPtr.Zero)
+                // Allow audiodg.exe (LOCAL SERVICE) to open Global\SoundpadApoSharedMem
+                pSecDesc = Marshal.AllocHGlobal(64);
+                if (InitializeSecurityDescriptor(pSecDesc, 1) &&
+                    SetSecurityDescriptorDacl(pSecDesc, true, IntPtr.Zero, false))
                 {
-                    _pView = MapViewOfFile(_hMap, FILE_MAP_ALL_ACCESS, 0, 0, (UIntPtr)_totalBytes);
-                    if (_pView != IntPtr.Zero)
+                    SECURITY_ATTRIBUTES sa = new SECURITY_ATTRIBUTES
                     {
-                        InitializeHeader();
-                        return;
-                    }
-                    CloseHandle(_hMap);
-                    _hMap = IntPtr.Zero;
+                        nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES)),
+                        lpSecurityDescriptor = pSecDesc,
+                        bInheritHandle = false
+                    };
+                    saHandle = GCHandle.Alloc(sa, GCHandleType.Pinned);
+                    pSecAttr = saHandle.AddrOfPinnedObject();
                 }
+
+                // Try Global\ first (for Session 0 audiodg.exe APO), fall back to Local\ if non-admin
+                string[] names = new string[] { @"Global\SoundpadApoSharedMem", @"Local\SoundpadApoSharedMem" };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    _hMap = CreateFileMapping(
+                        new IntPtr(-1), pSecAttr, PAGE_READWRITE,
+                        0, (uint)_totalBytes, names[i]);
+                    if (_hMap != IntPtr.Zero)
+                    {
+                        _pView = MapViewOfFile(_hMap, FILE_MAP_ALL_ACCESS, 0, 0, (UIntPtr)_totalBytes);
+                        if (_pView != IntPtr.Zero)
+                        {
+                            InitializeHeader();
+                            return;
+                        }
+                        CloseHandle(_hMap);
+                        _hMap = IntPtr.Zero;
+                    }
+                }
+            }
+            finally
+            {
+                if (saHandle.IsAllocated) saHandle.Free();
+                if (pSecDesc != IntPtr.Zero) Marshal.FreeHGlobal(pSecDesc);
             }
         }
 
@@ -207,6 +234,27 @@ namespace SoundpadApp
 
         private const uint PAGE_READWRITE = 0x04;
         private const uint FILE_MAP_ALL_ACCESS = 0x000F001F;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SECURITY_ATTRIBUTES
+        {
+            public int nLength;
+            public IntPtr lpSecurityDescriptor;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool bInheritHandle;
+        }
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool InitializeSecurityDescriptor(IntPtr pSecurityDescriptor, uint dwRevision);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetSecurityDescriptorDacl(
+            IntPtr pSecurityDescriptor,
+            [MarshalAs(UnmanagedType.Bool)] bool bDaclPresent,
+            IntPtr pDacl,
+            [MarshalAs(UnmanagedType.Bool)] bool bDaclDefaulted);
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern IntPtr CreateFileMapping(
