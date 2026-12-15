@@ -41,7 +41,8 @@ jobs:
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
-          wix build installer\Soundpad.wxs -arch x64 -o SoundpadSetup.msi
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix build installer\Soundpad.wxs -ext WixToolset.UI.wixext -arch x64 -o SoundpadSetup.msi
 
       - name: Package Release ZIP
         shell: pwsh
