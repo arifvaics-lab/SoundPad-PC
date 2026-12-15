@@ -2,7 +2,6 @@
 
 #include <windows.h>
 #include <audioenginebaseapo.h>
-#include <baseaudioprocessingobject.h>
 #include <cstdint>
 
 // {8E4A9D12-5B7C-4F31-9A2E-7C6B3D1F4091}
@@ -33,7 +32,10 @@ struct SoundpadSharedHeader
 
 static_assert(sizeof(SoundpadSharedHeader) == 64, "Shared header must be 64 bytes");
 
-class SoundpadMicApo : public CBaseAudioProcessingObject
+class SoundpadMicApo
+    : public IAudioProcessingObject
+    , public IAudioProcessingObjectRT
+    , public IAudioProcessingObjectConfiguration
 {
 public:
     SoundpadMicApo();
@@ -45,6 +47,7 @@ public:
     STDMETHOD_(ULONG, Release)() override;
 
     // IAudioProcessingObject
+    STDMETHOD(Reset)() override;
     STDMETHOD(GetLatency)(HNSTIME* pTime) override;
     STDMETHOD(GetRegistrationProperties)(APO_REG_PROPERTIES** ppRegProps) override;
     STDMETHOD(Initialize)(UINT32 cbDataSize, BYTE* pbyData) override;
@@ -52,6 +55,19 @@ public:
         IAudioMediaType* pOppositeFormat,
         IAudioMediaType* pRequestedInputFormat,
         IAudioMediaType** ppSupportedInputFormat) override;
+    STDMETHOD(IsOutputFormatSupported)(
+        IAudioMediaType* pOppositeFormat,
+        IAudioMediaType* pRequestedOutputFormat,
+        IAudioMediaType** ppSupportedOutputFormat) override;
+    STDMETHOD(GetInputChannelCount)(UINT32* pu32ChannelCount) override;
+
+    // IAudioProcessingObjectConfiguration
+    STDMETHOD(LockForProcess)(
+        UINT32 u32NumInputConnections,
+        APO_CONNECTION_DESCRIPTOR** ppInputConnections,
+        UINT32 u32NumOutputConnections,
+        APO_CONNECTION_DESCRIPTOR** ppOutputConnections) override;
+    STDMETHOD(UnlockForProcess)() override;
 
     // IAudioProcessingObjectRT
     STDMETHOD_(void, APOProcess)(
@@ -59,6 +75,8 @@ public:
         APO_CONNECTION_PROPERTY** ppInputConnections,
         UINT32 u32NumOutputConnections,
         APO_CONNECTION_PROPERTY** ppOutputConnections) override;
+    STDMETHOD_(UINT32, CalcInputFrames)(UINT32 u32OutputFrameCount) override;
+    STDMETHOD_(UINT32, CalcOutputFrames)(UINT32 u32InputFrameCount) override;
 
 private:
     void TryAttachSharedMemory();
