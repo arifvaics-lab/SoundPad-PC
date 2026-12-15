@@ -1,0 +1,68 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Soundpad"
+           Manufacturer="SoundpadApp"
+           Version="1.0.2.0"
+           UpgradeCode="6D7C3B1A-4E82-4A9E-9F11-2C3B4D5E6F70"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Soundpad is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Soundpad">
+        <Component Id="MainFiles" Guid="1A2B3C4D-5E6F-4789-A012-3B4C5D6E7F80">
+          <File Id="SoundpadExe" Source="Soundpad.exe" KeyPath="yes" />
+          <File Id="SoundpadApoDll" Source="apo\x64\Release\SoundpadApo.dll" />
+          <File Id="ReadmeMd" Source="README.md" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="Soundpad">
+        <Component Id="StartMenuShortcut" Guid="2B3C4D5E-6F70-489A-B123-4C5D6E7F8091">
+          <Shortcut Id="StartShortcut"
+                    Name="Soundpad"
+                    Target="[INSTALLFOLDER]Soundpad.exe"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\SoundpadApp" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcutComp" Guid="3C4D5E6F-7081-49AB-C234-5D6E7F8091A2">
+        <Shortcut Id="DesktopShortcut"
+                  Name="Soundpad"
+                  Target="[INSTALLFOLDER]Soundpad.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\SoundpadApp" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="ProductFeature" Title="Soundpad" Level="1">
+      <ComponentRef Id="MainFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcutComp" />
+    </Feature>
+
+    <CustomAction Id="InstallApoAction"
+                  FileRef="SoundpadExe"
+                  ExeCommand="--install-apo"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <CustomAction Id="UninstallApoAction"
+                  FileRef="SoundpadExe"
+                  ExeCommand="--uninstall-apo"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="InstallApoAction" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="UninstallApoAction" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

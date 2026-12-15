@@ -1219,6 +1219,7 @@ namespace SoundpadApp
             _audioEngine.AllowOverlap = _config.AllowOverlap;
 
             _audioEngine.SharedMicRing = _sharedMicRing;
+            _liveBridge.SharedMicRing = _sharedMicRing;
 
             _suppressDeviceEvents = true;
             try
@@ -1918,10 +1919,11 @@ namespace SoundpadApp
         {
             if (!_liveBridgeDesired)
             {
-                if (_audioEngine.SecondaryDeviceId == -99)
+                bool hasApo = File.Exists(ApoInstaller.GetExpectedDllPath());
+                if (_audioEngine.SecondaryDeviceId == -99 && !hasApo)
                 {
                     MessageBox.Show(
-                        "Please select 'CABLE Input' in the VIRTUAL MIC dropdown first (or click Auto Setup to install VB-CABLE) so Discord/Games can hear Live Audio.",
+                        "Please select 'CABLE Input' in the VIRTUAL MIC dropdown first (or install SoundpadApo.dll) so Discord/Games can hear Live Audio.",
                         "Virtual Mic Required",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
@@ -1941,7 +1943,10 @@ namespace SoundpadApp
         {
             ApplySelectedDevices();
 
-            bool needBridge = (_audioEngine.SecondaryDeviceId != -99) && (_liveBridgeDesired || _chkMixMic.Checked);
+            bool hasApo = File.Exists(ApoInstaller.GetExpectedDllPath());
+            bool needBridge = _liveBridgeDesired || (_audioEngine.SecondaryDeviceId != -99 && _chkMixMic.Checked);
+            if (_audioEngine.SecondaryDeviceId == -99 && !hasApo && !_liveBridgeDesired)
+                needBridge = false;
             int targetSecId = _audioEngine.SecondaryDeviceId;
             int targetMonId = _audioEngine.MonitorDeviceId;
             int targetMicId = _config.MicDeviceId;

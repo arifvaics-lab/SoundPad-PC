@@ -17,6 +17,7 @@ namespace SoundpadApp
         public volatile bool MixMicrophone = true;
         public volatile float LiveVolume = 1.0f;
         public volatile float MicVolume = 1.0f;
+        public SharedMemoryRingBuffer SharedMicRing;
 
         public bool IsRunning { get { return _running; } }
 
@@ -338,17 +339,32 @@ namespace SoundpadApp
 
                     if (outAudioClient == null || outRenderClient == null)
                     {
-                        // Meter-only fallback when no Virtual Mic selected
+                        // No Virtual Mic selected: meter + stream Live Audio into SharedMemoryRingBuffer for APO!
                         int avail = loopQueueL.Count;
-                        float p = 0f;
-                        for (int i = 0; i < avail; i++)
+                        if (avail > 0)
                         {
-                            float l = loopQueueL.Dequeue() * LiveVolume;
-                            float r = loopQueueR.Dequeue() * LiveVolume;
-                            float m = Math.Max(Math.Abs(l), Math.Abs(r));
-                            if (m > p) p = m;
+                            float p = 0f;
+                            float liveVol = LiveVolume;
+                            float[] interleaved = (SharedMicRing != null && SharedMicRing.IsInitialized && EnableLiveAudio)
+                                ? new float[avail * 2]
+                                : null;
+
+                            for (int i = 0; i < avail; i++)
+                            {
+                                float l = ClampFloat(loopQueueL.Dequeue() * liveVol);
+                                float r = ClampFloat(loopQueueR.Dequeue() * liveVol);
+                                if (interleaved != null)
+                                {
+                                    interleaved[i * 2] = l;
+                                    interleaved[i * 2 + 1] = r;
+                                }
+                                float m = Math.Max(Math.Abs(l), Math.Abs(r));
+                                if (m > p) p = m;
+                            }
+                            if (interleaved != null)
+                                SharedMicRing.WriteFloatFrames(interleaved, avail);
+                            if (p > 0f && LevelChanged != null) LevelChanged(Math.Min(1.0f, p));
                         }
-                        if (p > 0f && LevelChanged != null) LevelChanged(Math.Min(1.0f, p));
                         Thread.Sleep(10);
                         continue;
                     }

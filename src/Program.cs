@@ -8,15 +8,17 @@ namespace SoundpadApp
         [STAThread]
         private static int Main(string[] args)
         {
-            if (args != null && args.Length > 0 && string.Equals(args[0], "--install-apo", StringComparison.OrdinalIgnoreCase))
+            if (args != null && args.Length > 0)
             {
-                try
+                if (string.Equals(args[0], "--install-apo", StringComparison.OrdinalIgnoreCase))
                 {
-                    return ApoInstaller.InstallElevated(ApoInstaller.GetExpectedDllPath());
+                    try { return ApoInstaller.InstallElevated(ApoInstaller.GetExpectedDllPath()); }
+                    catch { return 1; }
                 }
-                catch
+                if (string.Equals(args[0], "--uninstall-apo", StringComparison.OrdinalIgnoreCase))
                 {
-                    return 1;
+                    try { return ApoInstaller.UninstallElevated(ApoInstaller.GetExpectedDllPath()); }
+                    catch { return 1; }
                 }
             }
 

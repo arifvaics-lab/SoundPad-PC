@@ -209,6 +209,50 @@ namespace SoundpadApp
             return 0;
         }
 
+        public static int UninstallElevated(string dllPath)
+        {
+            try
+            {
+                EnablePrivilege("SeTakeOwnershipPrivilege");
+                SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+                using (RegistryKey capRoot = Registry.LocalMachine.OpenSubKey(CaptureDevicesRegPath, false))
+                {
+                    if (capRoot != null)
+                    {
+                        foreach (string subName in capRoot.GetSubKeyNames())
+                        {
+                            string fxPath = CaptureDevicesRegPath + "\\" + subName + "\\FxProperties";
+                            try
+                            {
+                                GrantAdminsFullControl(fxPath, admins);
+                                using (RegistryKey fx = Registry.LocalMachine.OpenSubKey(fxPath, true))
+                                {
+                                    if (fx != null)
+                                    {
+                                        string val = fx.GetValue(FxSfxKey) as string;
+                                        if (string.Equals(val, ApoClsid, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            fx.DeleteValue(FxSfxKey, false);
+                                            fx.DeleteValue(FxSfxModeKey, false);
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (File.Exists(dllPath))
+            {
+                try { RunQuiet(Path.Combine(Environment.SystemDirectory, "regsvr32.exe"), "/s /u \"" + dllPath + "\"", false); } catch { }
+            }
+            try { RunQuiet(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c net stop audiosrv /y & net start audiosrv", false); } catch { }
+            return 0;
+        }
+
         private static void GrantAdminsFullControl(string subKeyPath, SecurityIdentifier admins)
         {
             using (RegistryKey keyOwner = Registry.LocalMachine.OpenSubKey(
