@@ -18,8 +18,7 @@ static const APO_REG_PROPERTIES g_apoRegProps =
 };
 
 SoundpadMicApo::SoundpadMicApo()
-    : CBaseAudioProcessingObject(&g_apoRegProps)
-    , m_refCount(1)
+    : m_refCount(1)
     , m_hMap(nullptr)
     , m_pView(nullptr)
     , m_channels(2)
@@ -71,6 +70,11 @@ STDMETHODIMP_(ULONG) SoundpadMicApo::Release()
     return count;
 }
 
+STDMETHODIMP SoundpadMicApo::Reset()
+{
+    return S_OK;
+}
+
 STDMETHODIMP SoundpadMicApo::GetLatency(HNSTIME* pTime)
 {
     if (!pTime) return E_POINTER;
@@ -115,8 +119,65 @@ STDMETHODIMP SoundpadMicApo::IsInputFormatSupported(
         }
         return S_OK;
     }
-    return CBaseAudioProcessingObject::IsInputFormatSupported(
-        pOppositeFormat, pRequestedInputFormat, ppSupportedInputFormat);
+    return E_INVALIDARG;
+}
+
+STDMETHODIMP SoundpadMicApo::IsOutputFormatSupported(
+    IAudioMediaType* pOppositeFormat,
+    IAudioMediaType* pRequestedOutputFormat,
+    IAudioMediaType** ppSupportedOutputFormat)
+{
+    UNREFERENCED_PARAMETER(pOppositeFormat);
+    if (!pRequestedOutputFormat) return E_POINTER;
+    UNCOMPRESSEDAUDIOFORMAT fmt = {};
+    if (SUCCEEDED(pRequestedOutputFormat->GetUncompressedAudioFormat(&fmt)) &&
+        fmt.guidFormatType == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT &&
+        fmt.dwSamplesPerFrame >= 1)
+    {
+        if (ppSupportedOutputFormat)
+        {
+            *ppSupportedOutputFormat = pRequestedOutputFormat;
+            pRequestedOutputFormat->AddRef();
+        }
+        return S_OK;
+    }
+    return E_INVALIDARG;
+}
+
+STDMETHODIMP SoundpadMicApo::GetInputChannelCount(UINT32* pu32ChannelCount)
+{
+    if (!pu32ChannelCount) return E_POINTER;
+    *pu32ChannelCount = m_channels;
+    return S_OK;
+}
+
+STDMETHODIMP SoundpadMicApo::LockForProcess(
+    UINT32 u32NumInputConnections,
+    APO_CONNECTION_DESCRIPTOR** ppInputConnections,
+    UINT32 u32NumOutputConnections,
+    APO_CONNECTION_DESCRIPTOR** ppOutputConnections)
+{
+    UNREFERENCED_PARAMETER(u32NumInputConnections);
+    UNREFERENCED_PARAMETER(ppInputConnections);
+    UNREFERENCED_PARAMETER(u32NumOutputConnections);
+    UNREFERENCED_PARAMETER(ppOutputConnections);
+    TryAttachSharedMemory();
+    return S_OK;
+}
+
+STDMETHODIMP SoundpadMicApo::UnlockForProcess()
+{
+    return S_OK;
+}
+
+STDMETHODIMP_(UINT32) SoundpadMicApo::CalcInputFrames(UINT32 u32OutputFrameCount)
+{
+    return u32OutputFrameCount;
+}
+
+STDMETHODIMP_(UINT32) SoundpadMicApo::CalcOutputFrames(UINT32 u32InputFrameCount)
+{
+    return u32InputFrameCount;
 }
 
 void SoundpadMicApo::TryAttachSharedMemory()
@@ -193,6 +254,7 @@ STDMETHODIMP_(void) SoundpadMicApo::APOProcess(
         blockVoice = (hdr->blockVoice != 0);
     }
 
+    // Copy or mute physical mic signal into output buffer
     UINT32 totalSamples = frames * m_channels;
     if (blockVoice || (pIn->u32BufferFlags & BUFFER_SILENT))
     {
@@ -203,6 +265,7 @@ STDMETHODIMP_(void) SoundpadMicApo::APOProcess(
         std::memcpy(outBuf, inBuf, totalSamples * sizeof(float));
     }
 
+    // Mix soundboard frames from lock-free shared memory ring buffer
     if (ringValid && ring != nullptr)
     {
         LONG writeIdx = hdr->writeIndex;
@@ -240,6 +303,8 @@ STDMETHODIMP_(void) SoundpadMicApo::APOProcess(
         }
     }
 }
+
+// --- COM Class Factory & DLL Exports ---
 
 class SoundpadApoFactory : public IClassFactory
 {
