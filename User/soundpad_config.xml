@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<SoundpadConfig xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <MonitorDeviceId>-1</MonitorDeviceId>
+  <SecondaryDeviceId>2</SecondaryDeviceId>
+  <MicDeviceId>-1</MicDeviceId>
+  <MasterVolumePercent>200</MasterVolumePercent>
+  <LiveVolumePercent>140</LiveVolumePercent>
+  <MicPassthrough>true</MicPassthrough>
+  <BlockVoice>false</BlockVoice>
+  <PlaybackMode>Both</PlaybackMode>
+  <AllowOverlap>false</AllowOverlap>
+  <PromptedVirtualMicSetup>true</PromptedVirtualMicSetup>
+  <UpdateManifestUrl>https://raw.githubusercontent.com/arifvaics-lab/SoundPad/main/release/version.txt</UpdateManifestUrl>
+  <StopAllHotkey>Escape</StopAllHotkey>
+  <Folders>
+    <string>General</string>
+    <string>kk</string>
+  </Folders>
+  <Sounds>
+    <SoundItem>
+      <Name>Airhorn Chord</Name>
+      <FilePath>C:\Users\KIRA\Desktop\SOUNDPAD\User\sounds\Airhorn Chord.wav</FilePath>
+      <Hotkey>F1</Hotkey>
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>0.85</DurationSeconds>
+      <Format>WAV</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+    <SoundItem>
+      <Name>Bass Boom</Name>
+      <FilePath>C:\Users\KIRA\Desktop\SOUNDPAD\User\sounds\Bass Boom.wav</FilePath>
+      <Hotkey>F2</Hotkey>
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>0.89999999999999991</DurationSeconds>
+      <Format>WAV</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+    <SoundItem>
+      <Name>Notification Ding</Name>
+      <FilePath>C:\Users\KIRA\Desktop\SOUNDPAD\User\sounds\Notification Ding.wav</FilePath>
+      <Hotkey>F3</Hotkey>
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>0.75</DurationSeconds>
+      <Format>WAV</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+    <SoundItem>
+      <Name>Retro Laser</Name>
+      <FilePath>C:\Users\KIRA\Desktop\SOUNDPAD\User\sounds\Retro Laser.wav</FilePath>
+      <Hotkey>F4</Hotkey>
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>0.44999999999999996</DurationSeconds>
+      <Format>WAV</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+    <SoundItem>
+      <Name>Recording_20261215_001159</Name>
+      <FilePath>C:\Users\KIRA\Desktop\SOUNDPAD\User\sounds\General\Recording_20261215_001159.wav</FilePath>
+      <Hotkey>I</Hotkey>
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>7.609</DurationSeconds>
+      <Format>WAV</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+    <SoundItem>
+      <Name>Amar kochi Gache Lau Dhoirase</Name>
+      <FilePath>H:\download 04.07.2025\Amar kochi Gache Lau Dhoirase.mp3</FilePath>
+      <Hotkey />
+      <VolumePercent>100</VolumePercent>
+      <DurationSeconds>470.584</DurationSeconds>
+      <Format>MP3</Format>
+      <FolderName>General</FolderName>
+    </SoundItem>
+  </Sounds>
+</SoundpadConfig>
