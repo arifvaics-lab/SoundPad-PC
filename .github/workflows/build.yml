@@ -37,6 +37,12 @@ jobs:
         shell: cmd
         run: msbuild apo\SoundpadApo.vcxproj /p:Configuration=Release /p:Platform=x64 /m
 
+      - name: Build SoundpadSetup.msi (WiX Toolset)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix build installer\Soundpad.wxs -arch x64 -o SoundpadSetup.msi
+
       - name: Package Release ZIP
         shell: pwsh
         run: |
@@ -46,18 +52,23 @@ jobs:
           Copy-Item "User\Soundpad.exe" "$pkg\User\Soundpad.exe"
           Copy-Item "apo\x64\Release\SoundpadApo.dll" "$pkg\SoundpadApo.dll"
           Copy-Item "apo\x64\Release\SoundpadApo.dll" "$pkg\User\SoundpadApo.dll"
+          Copy-Item "SoundpadSetup.msi" "$pkg\SoundpadSetup.msi"
           if (Test-Path "sounds") { Copy-Item "sounds" "$pkg\sounds" -Recurse }
           Copy-Item "README.md" "$pkg\README.md"
           Compress-Archive -Path "$pkg\*" -DestinationPath "$env:GITHUB_WORKSPACE\Soundpad-Release.zip" -Force
 
-      - name: Upload Release ZIP Artifact
+      - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Soundpad-Release
-          path: Soundpad-Release.zip
+          path: |
+            SoundpadSetup.msi
+            Soundpad-Release.zip
 
       - name: Publish GitHub Release (on tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Soundpad-Release.zip
+          files: |
+            SoundpadSetup.msi
+            Soundpad-Release.zip
