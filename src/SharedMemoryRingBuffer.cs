@@ -59,7 +59,7 @@ namespace SoundpadApp
                     {
                         nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES)),
                         lpSecurityDescriptor = pSecDesc,
-                        bInheritHandle = false
+                        bInheritHandle = 0
                     };
                     saHandle = GCHandle.Alloc(sa, GCHandleType.Pinned);
                     pSecAttr = saHandle.AddrOfPinnedObject();
@@ -240,8 +240,7 @@ namespace SoundpadApp
         {
             public int nLength;
             public IntPtr lpSecurityDescriptor;
-            [MarshalAs(UnmanagedType.Bool)]
-            public bool bInheritHandle;
+            public int bInheritHandle;
         }
 
         [DllImport("advapi32.dll", SetLastError = true)]

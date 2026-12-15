@@ -12,8 +12,8 @@ namespace SoundpadApp
     public static class ApoInstaller
     {
         public const string ApoClsid = "{8E4A9D12-5B7C-4F31-9A2E-7C6B3D1F4091}";
-        private const string FxSfxKey = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5";
-        private const string FxSfxModeKey = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},5";
+        private const string FxSfxKey = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},7";
+        private const string FxSfxModeKey = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},7";
         private const string ModeDefaultGuid = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
         private const string CaptureDevicesRegPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture";
 
