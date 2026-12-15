@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -10,7 +12,9 @@ namespace SoundpadApp
     public static class ApoInstaller
     {
         public const string ApoClsid = "{8E4A9D12-5B7C-4F31-9A2E-7C6B3D1F4091}";
-        private const string FxPropKey = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},6";
+        private const string FxSfxKey = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5";
+        private const string FxSfxModeKey = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},5";
+        private const string ModeDefaultGuid = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
         private const string CaptureDevicesRegPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture";
 
         public static string GetExpectedDllPath()
@@ -59,7 +63,7 @@ namespace SoundpadApp
                             {
                                 using (RegistryKey fx = ep.OpenSubKey("FxProperties", false))
                                 {
-                                    string val = (fx != null) ? (fx.GetValue(FxPropKey) as string) : null;
+                                    string val = (fx != null) ? (fx.GetValue(FxSfxKey) as string) : null;
                                     if (!string.Equals(val, ApoClsid, StringComparison.OrdinalIgnoreCase))
                                         return false;
                                 }
@@ -75,10 +79,6 @@ namespace SoundpadApp
             }
         }
 
-        /// <summary>
-        /// Called on startup. If SoundpadApo.dll is next to Soundpad.exe and not yet registered/bound,
-        /// elevates to Administrator if needed and installs it automatically.
-        /// </summary>
         public static void EnsureInstalledIfPresent(Action<string> onStatus)
         {
             string dllPath = GetExpectedDllPath();
@@ -94,7 +94,7 @@ namespace SoundpadApp
                 {
                     if (onStatus != null) onStatus("Installing Soundpad Microphone APO driver...");
                     InstallElevated(dllPath);
-                    if (onStatus != null) onStatus("Soundpad Microphone APO installed & active!");
+                    if (onStatus != null) onStatus("Soundpad Microphone APO installed! (Reboot if Test Signing was just enabled)");
                 }
                 catch (Exception ex)
                 {
@@ -119,13 +119,14 @@ namespace SoundpadApp
                     {
                         proc.WaitForExit();
                         if (proc.ExitCode == 0 && onStatus != null)
-                            onStatus("Soundpad Microphone APO installed & active!");
+                            onStatus("Soundpad Microphone APO installed! (Restart PC once if Test Signing was enabled)");
+                        else if (onStatus != null)
+                            onStatus("APO setup returned code " + proc.ExitCode);
                     }
                 }
             }
             catch
             {
-                // User cancelled UAC or elevation failed — continue running without crashing
                 if (onStatus != null) onStatus("APO auto-setup skipped (Administrator permission declined).");
             }
         }
@@ -136,65 +137,184 @@ namespace SoundpadApp
                 throw new FileNotFoundException("SoundpadApo.dll not found.", dllPath);
 
             // 1. Register COM DLL via regsvr32
-            ProcessStartInfo regPsi = new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, "regsvr32.exe"),
-                Arguments = "/s \"" + dllPath + "\"",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using (Process p = Process.Start(regPsi))
-            {
-                if (p != null)
-                {
-                    p.WaitForExit();
-                    if (p.ExitCode != 0)
-                        throw new Exception("regsvr32 failed with exit code " + p.ExitCode);
-                }
-            }
+            RunQuiet(Path.Combine(Environment.SystemDirectory, "regsvr32.exe"), "/s \"" + dllPath + "\"", true);
 
-            // 2. Attach APO CLSID to active capture endpoints' FxProperties
-            using (RegistryKey capRoot = Registry.LocalMachine.OpenSubKey(CaptureDevicesRegPath, true))
+            // 2. Enable Test Signing (succeeds when Secure Boot is OFF)
+            try
+            {
+                RunQuiet(Path.Combine(Environment.SystemDirectory, "bcdedit.exe"), "/set testsigning on", false);
+            }
+            catch { }
+
+            // 3. Enable SeTakeOwnershipPrivilege so we can write TrustedInstaller-owned FxProperties
+            EnablePrivilege("SeTakeOwnershipPrivilege");
+            EnablePrivilege("SeSecurityPrivilege");
+
+            SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+
+            using (RegistryKey capRoot = Registry.LocalMachine.OpenSubKey(CaptureDevicesRegPath, false))
             {
                 if (capRoot != null)
                 {
                     foreach (string subName in capRoot.GetSubKeyNames())
                     {
-                        using (RegistryKey ep = capRoot.OpenSubKey(subName, true))
+                        using (RegistryKey epRead = capRoot.OpenSubKey(subName, false))
                         {
-                            if (ep == null) continue;
-                            object stateObj = ep.GetValue("DeviceState");
-                            if (stateObj is int && (int)stateObj == 1)
+                            if (epRead == null) continue;
+                            object stateObj = epRead.GetValue("DeviceState");
+                            if (!(stateObj is int) || (int)stateObj != 1) continue;
+                        }
+
+                        string epPath = CaptureDevicesRegPath + "\\" + subName;
+                        GrantAdminsFullControl(epPath, admins);
+
+                        string fxPath = epPath + "\\FxProperties";
+                        using (RegistryKey epWrite = Registry.LocalMachine.OpenSubKey(epPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.FullControl))
+                        {
+                            if (epWrite != null)
                             {
-                                using (RegistryKey fx = ep.CreateSubKey("FxProperties"))
+                                using (RegistryKey fxCheck = epWrite.OpenSubKey("FxProperties", false))
                                 {
-                                    if (fx != null)
-                                        fx.SetValue(FxPropKey, ApoClsid, RegistryValueKind.String);
+                                    if (fxCheck == null)
+                                    {
+                                        using (RegistryKey created = epWrite.CreateSubKey("FxProperties"))
+                                        {
+                                            if (created != null)
+                                            {
+                                                created.SetValue(FxSfxKey, ApoClsid, RegistryValueKind.String);
+                                                created.SetValue(FxSfxModeKey, new string[] { ModeDefaultGuid }, RegistryValueKind.MultiString);
+                                            }
+                                        }
+                                        continue;
+                                    }
                                 }
+                            }
+                        }
+
+                        GrantAdminsFullControl(fxPath, admins);
+                        using (RegistryKey fxWrite = Registry.LocalMachine.OpenSubKey(fxPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.SetValue))
+                        {
+                            if (fxWrite != null)
+                            {
+                                fxWrite.SetValue(FxSfxKey, ApoClsid, RegistryValueKind.String);
+                                fxWrite.SetValue(FxSfxModeKey, new string[] { ModeDefaultGuid }, RegistryValueKind.MultiString);
                             }
                         }
                     }
                 }
             }
 
-            // 3. Restart Windows Audio service so audiodg.exe loads the APO
-            RestartAudioService();
+            // 4. Restart Windows Audio service so audiodg.exe reloads endpoints
+            RunQuiet(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c net stop audiosrv /y & net start audiosrv", false);
             return 0;
         }
 
-        private static void RestartAudioService()
+        private static void GrantAdminsFullControl(string subKeyPath, SecurityIdentifier admins)
+        {
+            using (RegistryKey keyOwner = Registry.LocalMachine.OpenSubKey(
+                subKeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.TakeOwnership))
+            {
+                if (keyOwner != null)
+                {
+                    RegistrySecurity secOwner = keyOwner.GetAccessControl(AccessControlSections.Owner);
+                    secOwner.SetOwner(admins);
+                    keyOwner.SetAccessControl(secOwner);
+                }
+            }
+
+            using (RegistryKey keyAcl = Registry.LocalMachine.OpenSubKey(
+                subKeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ChangePermissions | RegistryRights.ReadKey))
+            {
+                if (keyAcl != null)
+                {
+                    RegistrySecurity sec = keyAcl.GetAccessControl(AccessControlSections.Access);
+                    sec.AddAccessRule(new RegistryAccessRule(
+                        admins, RegistryRights.FullControl,
+                        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                        PropagationFlags.None, AccessControlType.Allow));
+                    keyAcl.SetAccessControl(sec);
+                }
+            }
+        }
+
+        private static void RunQuiet(string fileName, string args, bool throwOnNonZero)
         {
             ProcessStartInfo psi = new ProcessStartInfo
             {
-                FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-                Arguments = "/c net stop audiosrv /y & net start audiosrv",
+                FileName = fileName,
+                Arguments = args,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
             using (Process p = Process.Start(psi))
             {
-                if (p != null) p.WaitForExit(15000);
+                if (p != null)
+                {
+                    p.WaitForExit(15000);
+                    if (throwOnNonZero && p.ExitCode != 0)
+                        throw new Exception(Path.GetFileName(fileName) + " failed with code " + p.ExitCode);
+                }
             }
         }
+
+        private static void EnablePrivilege(string privilege)
+        {
+            IntPtr hToken;
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out hToken))
+                return;
+            try
+            {
+                LUID luid;
+                if (!LookupPrivilegeValue(null, privilege, out luid))
+                    return;
+                TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES
+                {
+                    PrivilegeCount = 1,
+                    Luid = luid,
+                    Attributes = SE_PRIVILEGE_ENABLED
+                };
+                AdjustTokenPrivileges(hToken, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+            finally
+            {
+                CloseHandle(hToken);
+            }
+        }
+
+        private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+        private const uint TOKEN_QUERY = 0x0008;
+        private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID { public uint LowPart; public int HighPart; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TOKEN_PRIVILEGES
+        {
+            public uint PrivilegeCount;
+            public LUID Luid;
+            public uint Attributes;
+        }
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool AdjustTokenPrivileges(
+            IntPtr TokenHandle, [MarshalAs(UnmanagedType.Bool)] bool DisableAllPrivileges,
+            ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseHandle(IntPtr hObject);
     }
 }
