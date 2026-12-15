@@ -2,10 +2,10 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Soundpad"
            Manufacturer="SoundpadApp"
-           Version="1.0.2.0"
+           Version="1.0.3.0"
            UpgradeCode="6D7C3B1A-4E82-4A9E-9F11-2C3B4D5E6F70"
            Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Soundpad is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Soundpad is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
@@ -66,9 +66,9 @@
                   Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="InstallApoAction" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="InstallApoAction" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="UninstallApoAction" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <ScheduleReboot After="InstallFinalize" Condition="NOT Installed" />
+      <ScheduleReboot After="InstallFinalize" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
   </Package>
 </Wix>
