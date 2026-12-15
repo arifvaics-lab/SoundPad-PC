@@ -31,7 +31,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <ModuleDefinitionFile>SoundpadApo.def</ModuleDefinitionFile>
-     <AdditionalDependencies>audioeng.lib;audiobaseprocessingobject.lib;audiomediatype.lib;ole32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ole32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
