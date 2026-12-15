@@ -1,9 +1,9 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="Soundpad"
+  <Package Name="Soundpad (Voice Chat)"
            Manufacturer="SoundpadApp"
-           Version="1.0.3.0"
-           UpgradeCode="6D7C3B1A-4E82-4A9E-9F11-2C3B4D5E6F70"
+           Version="1.0.4.0"
+           UpgradeCode="9F8E7D6C-5B4A-4321-8765-4321FEDCBA98"
            Scope="perMachine">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Soundpad is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -13,7 +13,7 @@
     <ui:WixUI Id="WixUI_InstallDir" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Soundpad">
+      <Directory Id="INSTALLFOLDER" Name="SoundpadApp">
         <Component Id="MainFiles" Guid="1A2B3C4D-5E6F-4789-A012-3B4C5D6E7F80">
           <File Id="SoundpadExe" Source="Soundpad.exe" KeyPath="yes" />
           <File Id="SoundpadApoDll" Source="apo\x64\Release\SoundpadApo.dll" />
@@ -66,9 +66,9 @@
                   Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="InstallApoAction" After="InstallFiles" Condition="NOT REMOVE" />
-      <Custom Action="UninstallApoAction" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <ScheduleReboot After="InstallFinalize" Condition="NOT REMOVE" />
+      <Custom Action="InstallApoAction" After="InstallFiles" Condition="$MainFiles=3" />
+      <Custom Action="UninstallApoAction" Before="RemoveFiles" Condition="$MainFiles=2" />
+      <ScheduleReboot After="InstallFinalize" Condition="$MainFiles=3" />
     </InstallExecuteSequence>
   </Package>
 </Wix>
